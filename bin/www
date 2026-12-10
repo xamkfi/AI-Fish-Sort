@@ -26,9 +26,14 @@ var server = http.createServer(app);
  * Connect to database before listening on provided port.
  */
 
-db.sequelize.sync()
+// Production schema changes are applied by the separate migration container.
+var databaseReady = process.env.NODE_ENV === 'production'
+  ? db.sequelize.authenticate()
+  : db.sequelize.sync();
+
+databaseReady
   .then(function() {
-    if (app.sessionStore && app.sessionStore.sync) {
+    if (process.env.NODE_ENV !== 'production' && app.sessionStore && app.sessionStore.sync) {
       return app.sessionStore.sync();
     }
   })

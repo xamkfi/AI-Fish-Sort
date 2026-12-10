@@ -27,6 +27,11 @@ var traffic = require('./middleware/trafficProtection').createTrafficProtection(
 var app = express();
 app.set('trust proxy', traffic.settings.trustProxy);
 
+if (process.env.NODE_ENV === 'production' &&
+    (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32)) {
+  throw new Error('Production requires SESSION_SECRET with at least 32 characters.');
+}
+
 // Readiness checks bypass sessions and require a working database connection.
 app.get('/health', function(req, res) {
   res.set('Cache-Control', 'no-store');
@@ -65,7 +70,8 @@ app.use(session({
   saveUninitialized: false,
   cookie: {
     httpOnly: true,
-    secure: false,
+    secure: process.env.SESSION_COOKIE_SECURE === 'true',
+    sameSite: 'lax',
     maxAge: 3600000
   }
 }));

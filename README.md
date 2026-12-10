@@ -22,7 +22,12 @@ Käytössä olevia teknologioita:
 
 ## Järjestelmän asennus
 
-Järjestelmän ajaminen perustuu konttiteknologiaan. Tämän avulla tietokanta ja taustajärjestelmä voidaan käynnistää hallitusti ilman, että kaikkia riippuvuuksia tarvitsee asentaa suoraan kehittäjän koneelle.
+Linux-palvelimen asennus, HTTPS, päivitykset ja varmuuskopiointi on kuvattu tiedostossa
+[docs/linux-deployment.md](docs/linux-deployment.md). Palvelimella `docker-compose.yml`
+ajaa MySQL:n, migraatiot ja omasta Git-koodista rakennetun backendin.
+Backend-imagea ei haeta ulkoisesta rekisteristä. Ulkoiset pohjaimaget ovat Node.js ja MySQL.
+
+Alla olevat ohjeet koskevat paikallista kehitystä Windowsissa.
 
 ### 1. Käynnistä tietokanta
 
@@ -32,7 +37,10 @@ Aja ensin tietokannan käynnistyskomento:
 StartDatabase
 ```
 
-Tämä käynnistää järjestelmän käyttämän MySQL-tietokannan. Oletuksena käytetään porttia 3306. Jos portti on käytössä tai haluat käyttää eri porttia, vaihda se **MySQL/docker-compose.yml** -tiedostoon ja sovelluksen `.env`:n `DB_PORT`-asetukseen.
+Tämä käyttää projektin juuressa olevaa **docker-compose.local.yml**-tiedostoa.
+Oletusportti on 3306; sitä voi vaihtaa `.env`:n `DB_PORT`-asetuksella.
+Compose-projektin nimi `ai-fish-sort-db` säilyttää aiemmin käytetyn tietokantavolumen.
+Nykyisen paikallisen root-salasanan pitää olla `.env`:n `DB_PASSWORD`-asetuksessa.
 
 ### 2. Yhdistämisosoite ja tunnukset
 Tietokanta-asetukset luetaan `.env`:stä: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` ja `DB_PASSWORD`. Sovellus ja Sequelize-migraatiot käyttävät yhteistä `config/config.js`-tiedostoa. Vanhaa JSON-asetustiedostoa ei tarvita eikä lueta. Kopioi uuden asennuksen pohjaksi `.env.example` ja täytä oman ympäristön arvot.
@@ -59,12 +67,15 @@ npm start
 
 Tätä tapaa voidaan käyttää esimerkiksi kehitysympäristössä, jos halutaan ajaa Node.js-sovellusta paikallisesti ilman Docker-konttia.
 
-### 5. Tietokannan tyhjentäminen
-Tietokanta voidaan tyhjentää ja luoda uudelleen komennolla:
+### 5. Paikallinen testidata
+Uuden tyhjän kehityskannan voi alustaa komennolla `npm run db:migrate` ja halutessaan
+täyttää demodatalla komennolla `npm run db:seed` ennen sovelluksen ensimmäistä käynnistystä.
+Vain paikallisen kehityskannan voi tarvittaessa tyhjentää ja luoda uudelleen komennolla:
 ```bash
 resetDatabase
 ```
-**Komento tulee ajaa kun järjestelmä käynnistetään ensimmäistä kertaa. Tämän avulla saadaa admin-tunnukset sekä mock-up data.**
+**Komento poistaa tietokannan sisällön. Sitä ei käytetä tuotannossa eikä päivityksissä.**
+Demoseedaukseen kuuluu oletusylläpitäjä `admin` / `admin123`; tuotantopalvelin ei käytä sitä.
 
 Mock-up dataa voidaan myös generoida lisää ajamalla generate-data.bat skripti. Skripti lisää tietokantaan satunnaisia kalahavaintoja hyödyntäen api rajapintoja
 

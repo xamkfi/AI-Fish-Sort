@@ -3,8 +3,8 @@ setlocal
 
 color 0A
 
-set "DB_DIR=%~dp0mySQL"
-set "COMPOSE_FILE=%DB_DIR%\docker-compose.yml"
+set "DB_DIR=%~dp0"
+set "COMPOSE_FILE=%DB_DIR%docker-compose.local.yml"
 set "PROJECT_NAME=ai-fish-sort-db"
 set "NETWORK_NAME=ai-fish-sort-net"
 
@@ -15,7 +15,7 @@ echo.
 
 if not exist "%COMPOSE_FILE%" (
     color 0C
-    echo VIRHE: docker-compose.yml ei löydy kansiosta:
+    echo VIRHE: docker-compose.local.yml ei loydy kansiosta:
     echo %DB_DIR%
     echo.
     pause
@@ -57,27 +57,14 @@ echo.
 pushd "%DB_DIR%"
 if %ERRORLEVEL% NEQ 0 (
     color 0C
-    echo VIRHE: mySQL-kansioon siirtyminen epäonnistui.
+    echo VIRHE: projektikansioon siirtyminen epaonnistui.
     echo.
     pause
     exit /b 1
 )
 
-echo [1/2] Suljetaan nykyinen tietokantakontti...
-%COMPOSE% -p %PROJECT_NAME% down
-if %ERRORLEVEL% NEQ 0 (
-    popd
-    color 0C
-    echo.
-    echo VIRHE: docker compose down epäonnistui.
-    pause
-    exit /b 1
-)
-echo       Valmis.
-echo.
-
-echo [2/2] Käynnistetään tietokanta uudelleen...
-%COMPOSE% -p %PROJECT_NAME% up -d
+echo Kaynnistetaan paikallinen tietokanta...
+%COMPOSE% --env-file "%DB_DIR%.env" -f "%COMPOSE_FILE%" -p %PROJECT_NAME% up -d
 if %ERRORLEVEL% NEQ 0 (
     popd
     color 0C

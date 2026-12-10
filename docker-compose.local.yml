@@ -1,0 +1,17 @@
+# Existing Windows development database. StartDatabase.bat preserves its project
+# name, and therefore the existing ai-fish-sort-db_mysql_data volume.
+services:
+  db:
+    image: mysql:8.0
+    container_name: aifishsort_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Set the existing local root password in .env}
+      MYSQL_DATABASE: ${DB_NAME:-aifishsortdb}
+    ports:
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+volumes:
+  mysql_data:
