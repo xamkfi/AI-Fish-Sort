@@ -7,7 +7,8 @@ set "IMAGE_NAME=ai-fish-sort-api"
 set "CONTAINER_NAME=ai-fish-sort-api"
 set "ENV_FILE=.env"
 if not defined FISH_HTTP_PORT set "FISH_HTTP_PORT=3000"
-if not defined FISH_DB_HOST set "FISH_DB_HOST=host.docker.internal"
+if not defined FISH_DB_HOST set "FISH_DB_HOST=aifishsort_mysql"
+if not defined FISH_DB_PORT set "FISH_DB_PORT=3306"
 
 echo ===================================================
 echo  AI FISH SORT - LOCAL DOCKER REBUILD
@@ -28,6 +29,11 @@ if not exist "%ENV_FILE%" (
     echo VIRHE: %ENV_FILE% puuttuu. Kopioi .env.example ja tayta asetukset.
     goto :fail
 )
+docker network inspect ai-fish-sort-net >NUL 2>&1
+if errorlevel 1 (
+    echo VIRHE: Paikallinen Docker-verkko puuttuu. Aja ensin StartDatabase.bat.
+    goto :fail
+)
 
 echo [1/3] Rakennetaan uusi image...
 docker build --pull --target runtime -t "%IMAGE_NAME%" .
@@ -41,12 +47,16 @@ echo [3/3] Kaynnistetaan paikallinen kontti...
 docker run -d ^
     --init ^
     --name "%CONTAINER_NAME%" ^
+    --network ai-fish-sort-net ^
     --restart unless-stopped ^
     -p "127.0.0.1:%FISH_HTTP_PORT%:3000" ^
     --env-file "%ENV_FILE%" ^
-    -e NODE_ENV=production ^
+    -e NODE_ENV=development ^
+    -e SESSION_COOKIE_SECURE=false ^
+    -e TRUST_PROXY=false ^
     -e PORT=3000 ^
     -e "DB_HOST=%FISH_DB_HOST%" ^
+    -e "DB_PORT=%FISH_DB_PORT%" ^
     "%IMAGE_NAME%"
 if errorlevel 1 goto :fail
 

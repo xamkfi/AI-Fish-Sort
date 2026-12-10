@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rebuilds the app image from current code and restarts the app container.
+# Rebuilds the local Podman app (Bazzite). Linux production uses deploy.sh.
 # Ensures MySQL is up first so the app can connect on boot.
 # Usage:
 #   ./rebuild.sh

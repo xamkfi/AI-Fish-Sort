@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the MySQL database container with Podman (Bazzite equivalent of StartDatabase.bat).
+# Local Podman database (Bazzite). The Linux production server uses deploy.sh.
 # Only brings up the database - use start.sh to run the whole stack.
 # Usage:
 #   ./start-database.sh              # start the DB container (create it if missing)

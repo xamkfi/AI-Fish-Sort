@@ -18,7 +18,7 @@ if not exist "%COMPOSE_FILE%" (
     echo VIRHE: docker-compose.local.yml ei loydy kansiosta:
     echo %DB_DIR%
     echo.
-    pause
+    if /i not "%~1"=="--no-pause" pause
     exit /b 1
 )
 
@@ -32,7 +32,7 @@ if %ERRORLEVEL% EQU 0 (
         echo VIRHE: Docker Compose ei ole saatavilla.
         echo Asenna Docker Desktop tai varmista, että docker compose toimii.
         echo.
-        pause
+        if /i not "%~1"=="--no-pause" pause
         exit /b 1
     )
     set "COMPOSE=docker-compose"
@@ -47,7 +47,7 @@ if %ERRORLEVEL% NEQ 0 (
         echo.
         echo VIRHE: Docker-verkon luonti epäonnistui.
         echo.
-        pause
+        if /i not "%~1"=="--no-pause" pause
         exit /b 1
     )
 )
@@ -59,7 +59,7 @@ if %ERRORLEVEL% NEQ 0 (
     color 0C
     echo VIRHE: projektikansioon siirtyminen epaonnistui.
     echo.
-    pause
+    if /i not "%~1"=="--no-pause" pause
     exit /b 1
 )
 
@@ -70,7 +70,7 @@ if %ERRORLEVEL% NEQ 0 (
     color 0C
     echo.
     echo VIRHE: docker compose up -d epäonnistui.
-    pause
+    if /i not "%~1"=="--no-pause" pause
     exit /b 1
 )
 
@@ -85,4 +85,5 @@ echo  Logit:  docker logs -f aifishsort_mysql
 echo ===================================================
 echo.
 
-pause
+if /i not "%~1"=="--no-pause" pause
+exit /b 0

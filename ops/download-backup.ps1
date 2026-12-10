@@ -14,7 +14,13 @@ foreach ($sid in @($identity, $system)) {
     $rule = New-Object System.Security.AccessControl.FileSystemAccessRule($sid, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
     $acl.AddAccessRule($rule)
 }
-Set-Acl -LiteralPath $backupRoot -AclObject $acl
+# Use the runtime's ACL API so Windows PowerShell also works when launched from
+# PowerShell 7 (the inherited module path can otherwise load the wrong Set-Acl).
+if ($PSVersionTable.PSVersion.Major -ge 6) {
+    [System.IO.FileSystemAclExtensions]::SetAccessControl([System.IO.DirectoryInfo]::new($backupRoot), $acl)
+} else {
+    [System.IO.Directory]::SetAccessControl($backupRoot, $acl)
+}
 $output = & ssh @sshOptions $sshTarget 'cd /home/aifishsort/AI-Fish-Sort && bash ops/backup.sh'
 if ($LASTEXITCODE -ne 0) { throw 'Server backup failed.' }
 $backupLine = @($output | Where-Object { $_ -match '^Backup: /home/aifishsort/backups/aifishsort-[0-9TZ]+\.sql\.gz$' })

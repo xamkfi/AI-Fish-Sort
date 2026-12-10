@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts MySQL and the AI Fish Sort app with Podman (Bazzite equivalent of the .bat scripts).
+# Local Podman development (Bazzite). The Linux production server uses deploy.sh.
 # Usage:
 #   ./start.sh            # start existing containers (or create them if missing)
 #   ./start.sh --rebuild  # rebuild the app image from current code and restart it
@@ -37,13 +37,15 @@ if [ "${1:-}" = "--rebuild" ]; then
   podman rm -f "$APP_NAME" 2>/dev/null || true
   podman build -t "$APP_IMAGE" .
   podman run -d --name "$APP_NAME" --restart unless-stopped \
-    -p 3000:3000 --env-file .env -e NODE_ENV=production \
+    -p 3000:3000 --env-file .env -e NODE_ENV=development \
+    -e SESSION_COOKIE_SECURE=false -e TRUST_PROXY=false \
     -e DB_HOST="${FISH_DB_HOST:-host.containers.internal}" localhost/"$APP_IMAGE":latest >/dev/null
 elif podman container exists "$APP_NAME"; then
   podman start "$APP_NAME" >/dev/null
 else
   podman run -d --name "$APP_NAME" --restart unless-stopped \
-    -p 3000:3000 --env-file .env -e NODE_ENV=production \
+    -p 3000:3000 --env-file .env -e NODE_ENV=development \
+    -e SESSION_COOKIE_SECURE=false -e TRUST_PROXY=false \
     -e DB_HOST="${FISH_DB_HOST:-host.containers.internal}" localhost/"$APP_IMAGE":latest >/dev/null
 fi
 

@@ -17,6 +17,12 @@ Git-työkopio: `/home/aifishsort/AI-Fish-Sort`.
   alustetaan migraatioilla ennen backendin käynnistymistä.
 - Windowsin paikallinen tietokanta käyttää erillistä `docker-compose.local.yml`-tiedostoa
   ja vanhaa Compose-projektinimeä. Linuxin käyttöönotto ei siirrä paikallista dataa.
+  Windowsin backend-kontti käyttää yhteistä paikallista Docker-verkkoa `ai-fish-sort-net`.
+  Natiivi `npm start` käyttää `.env`:n `DB_HOST`/`DB_PORT`-asetuksia; MySQL:n julkaisu
+  rajataan `LOCAL_DB_BIND_ADDRESS`-osoitteeseen.
+- Windowsin `rebuild-docker.bat` ja Bazziten Podman-käynnistimet käyttävät kehitystilaa
+  ja HTTP:tä. Niiden automaattinen taulujen luonti säilyy. Näitä käynnistimiä ei käytetä
+  Linux-tuotantopalvelimella; siellä `deploy.sh` huolehtii migraatioista.
 
 ## Ensiasennus
 

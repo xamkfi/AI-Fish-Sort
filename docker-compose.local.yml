@@ -9,9 +9,14 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Set the existing local root password in .env}
       MYSQL_DATABASE: ${DB_NAME:-aifishsortdb}
     ports:
-      - "127.0.0.1:${DB_PORT:-3306}:3306"
+      - "${LOCAL_DB_BIND_ADDRESS:-127.0.0.1}:${DB_PORT:-3306}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
 
 volumes:
   mysql_data:
+
+networks:
+  default:
+    external: true
+    name: ai-fish-sort-net
