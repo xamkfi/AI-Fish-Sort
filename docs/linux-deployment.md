@@ -88,8 +88,11 @@ SQL-varmistus sisältää myös ylläpitäjien salasanatiivisteet ja mahdolliset
 joten sitä on käsiteltävä luottamuksellisena.
 
 Palvelimella oleva varmistus ei suojaa koko VM:n menetykseltä. Kopioi varmistukset
-säännöllisesti myös palvelimen ulkopuolelle. `.env` on varmistettava erikseen turvalliseen
-salaisuuksien säilytyspaikkaan. Azure Backup / muu automaattinen ulkoinen kohde määritetään
+säännöllisesti myös palvelimen ulkopuolelle. Windowsin `backup.bat` ottaa tuoreen varmistuksen
+ja kopioi sen sekä palvelimen `.env`:n tämän projektin `backups/`-kansioon Gitin ulkopuolelle.
+Skripti rajaa kansion oikeudet nykyiselle Windows-käyttäjälle ja SYSTEM-tilille.
+Säilytä `.env` myös turvallisessa salaisuuksien säilytyspaikassa.
+Azure Backup / muu automaattinen ulkoinen kohde määritetään
 erikseen käytettävissä olevan tallennuspalvelun ja oikeuksien mukaan.
 
 Ennen palautusta pysäytä API, varmista nykytilanne ja testaa SQL-varmistus erillisessä
