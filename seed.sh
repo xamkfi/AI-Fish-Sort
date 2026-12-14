@@ -2,9 +2,9 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' 'Usage: seed.sh [--local] SEED_FILE [SEED_FILE ...]' \
-    'Example: seed.sh 20260420001001-demo-species.js 20260420001002-demo-locations.js' \
-    'Use --local for the development database configured in .env.'
+  printf '%s\n' 'Usage: seed.sh [--local] [SEED_FILE ...]' \
+    'With no seed files specified, runs every seed for the selected environment.' \
+    'Production runs all data seeds. The demo admin seed is for --local only.'
 }
 
 local_database=false
@@ -16,33 +16,35 @@ if [[ ${1:-} == --help ]]; then
   usage
   exit 0
 fi
-if (( $# == 0 )); then
-  usage >&2
-  exit 2
-fi
 
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$project"
 
-for seed in "$@"; do
-  case "$seed" in
-    20260420001001-demo-species.js|20260420001002-demo-locations.js|\
-    20260420001002-catch-locations.js|20260420001002-fish-batches.js|\
-    20260420001003-demo-fish-observations.js|20260420001004-demo-observation-batches.js)
-      ;;
-    *)
-      printf 'Unsupported seed file: %s\n' "$seed" >&2
-      exit 2
-      ;;
-  esac
-done
-
 # Restrict Sequelize to the selected files while keeping its normal seed history.
 seed_command=$(cat <<'BASH'
 set -euo pipefail
-selection=$(mktemp -d)
+mode=$1
+shift
+
+files=("$@")
+if (( $# == 0 )); then
+  shopt -s nullglob
+  files=(seeders/[0-9]*.js)
+fi
+
+selection=$(mktemp -d "$PWD/seeders/.seed-selection.XXXXXXXX")
 trap 'rm -f -- "$selection/"*.js; rmdir -- "$selection"' EXIT
-for seed in "$@"; do
+for file in "${files[@]}"; do
+  seed=${file#seeders/}
+  if [[ ! $seed =~ ^[0-9][[:alnum:]_-]*\.js$ || ! -f seeders/$seed ]]; then
+    printf 'Unknown seed file: %s\n' "$file" >&2
+    exit 2
+  fi
+  if [[ $mode == production && $seed == 20260420001004-admin-user.js ]]; then
+    if (( $# == 0 )); then continue; fi
+    echo 'The demo admin seed is for local development only.' >&2
+    exit 2
+  fi
   cp -- "seeders/$seed" "$selection/"
 done
 node ./node_modules/sequelize-cli/lib/sequelize db:seed:all --seeders-path "$selection"
@@ -50,8 +52,9 @@ BASH
 )
 
 if [[ $local_database == true ]]; then
+  [[ ! -f .deploy/current-version ]] || { echo '--local requires a development checkout.' >&2; exit 2; }
   [[ -f .env ]] || { echo 'Missing local .env. See .env.example.' >&2; exit 1; }
-  NODE_ENV=development bash -c "$seed_command" seed "$@"
+  NODE_ENV=development bash -c "$seed_command" seed development "$@"
   exit
 fi
 
@@ -79,4 +82,4 @@ if ! "${COMPOSE[@]}" config --environment | awk '
   exit 1
 fi
 
-"${COMPOSE[@]}" run --rm --no-deps -T migrate bash -c "$seed_command" seed "$@"
+"${COMPOSE[@]}" run --rm --no-deps -T migrate bash -c "$seed_command" seed production "$@"
