@@ -2,6 +2,7 @@
 
 (function () {
   const PAGE_SIZE = 20;
+  const DEFAULT_RANGE_DAYS = 63;
 
   const state = {
     filters: {
@@ -13,8 +14,8 @@
       batchId: [],
       sex: ''
     },
-    timelineGranularity: 'month',
-    timelineSpeciesGranularity: 'month',
+    timelineGranularity: 'day',
+    timelineSpeciesGranularity: 'day',
     pagination: { offset: 0, limit: PAGE_SIZE, total: 0 }
   };
 
@@ -53,7 +54,8 @@
 
   function defaultDateRange() {
     const to = new Date();
-    const from = new Date(to.getTime() - 24 * 60 * 60 * 1000);
+    const from = new Date(to);
+    from.setUTCDate(to.getUTCDate() - (DEFAULT_RANGE_DAYS - 1));
     return {
       from: from.toISOString().slice(0, 10),
       to: to.toISOString().slice(0, 10)
@@ -152,6 +154,7 @@
       const catchLocationData = (catchLocationsRes && catchLocationsRes.data) || [];
       const batchData = (batchesRes && batchesRes.data) || [];
 
+      DashboardCharts.setSpeciesPalette(speciesData);
       dom.speciesDropdown.setItems(speciesData.map(function (s) {
         return { value: s.id, label: s.finnishName };
       }));
@@ -244,13 +247,13 @@
         FishApi.statsDistribution(filters, 'weightG', 20)
       ]);
 
-      charts.length = DashboardCharts.renderHistogram($('chart-length'), charts.length, length, '#63b3ed');
+      charts.length = DashboardCharts.renderHistogram($('chart-length'), charts.length, length, 'Pituus (mm)');
       setEmpty('length', !charts.length);
       $('meta-length').textContent = length && length.data && length.data.n > 0
         ? 'n=' + length.data.n + ' · mediaani ' + Math.round(length.data.p50) + ' mm'
         : '';
 
-      charts.weight = DashboardCharts.renderHistogram($('chart-weight'), charts.weight, weight, '#68d391');
+      charts.weight = DashboardCharts.renderHistogram($('chart-weight'), charts.weight, weight, 'Paino (g)');
       setEmpty('weight', !charts.weight);
       $('meta-weight').textContent = weight && weight.data && weight.data.n > 0
         ? 'n=' + weight.data.n + ' · mediaani ' + Math.round(weight.data.p50) + ' g'
@@ -519,22 +522,10 @@
     dom.tablePrev = $('table-prev');
     dom.tableNext = $('table-next');
 
-    dom.speciesDropdown = createMultiDropdown($('filter-species'), {
-      allLabel: 'Kaikki lajit',
-      itemLabel: 'lajia valittu'
-    });
-    dom.sortingUnitDropdown = createMultiDropdown($('filter-sorting-unit'), {
-      allLabel: 'Kaikki lajitteluyksiköt',
-      itemLabel: 'lajitteluyksikköä valittu'
-    });
-    dom.catchLocationDropdown = createMultiDropdown($('filter-catch-location'), {
-      allLabel: 'Kaikki saalispaikat',
-      itemLabel: 'saalispaikkaa valittu'
-    });
-    dom.batchDropdown = createMultiDropdown($('filter-batch'), {
-      allLabel: 'Kaikki erät',
-      itemLabel: 'erää valittu'
-    });
+    dom.speciesDropdown = createMultiDropdown($('filter-species'));
+    dom.sortingUnitDropdown = createMultiDropdown($('filter-sorting-unit'));
+    dom.catchLocationDropdown = createMultiDropdown($('filter-catch-location'));
+    dom.batchDropdown = createMultiDropdown($('filter-batch'));
     dom.catchLocationDropdown.onChange(function () {
       updateBatchDropdownOptions();
     });

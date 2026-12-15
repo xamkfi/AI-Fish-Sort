@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# == 1 && $1 == --help ]]; then
-  echo 'Run ./generate-week.sh to replace its previous demo observations with 5,000 new observations for the last seven days.'
+  echo 'Run ./generate-week.sh to replace its previous demo observations with 45,000 new observations for the last 63 days including today.'
   exit 0
 fi
 if (( $# != 0 )); then

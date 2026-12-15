@@ -2,15 +2,14 @@
 
 (function () {
   const PALETTE = [
-    '#63b3ed', '#68d391', '#f6ad55', '#fc8181', '#b794f4',
-    '#4fd1c5', '#f687b3', '#fbd38d', '#9ae6b4', '#90cdf4',
-    '#d6bcfa', '#feb2b2', '#fbb6ce', '#bee3f8', '#c6f6d5'
+    '#468ffa', '#22b8be', '#f4a54d', '#a28af4', '#fa7d88',
+    '#7299bb', '#caae53', '#82b665', '#c27467', '#7185cc'
   ];
 
   const SEX_COLORS = {
-    male: '#63b3ed',
-    female: '#f687b3',
-    unknown: '#a0aec0'
+    male: PALETTE[0],
+    female: PALETTE[1],
+    unknown: '#8797ac'
   };
 
   const SEX_LABELS = {
@@ -30,69 +29,128 @@
   ];
   const MAX_TOOLTIP_BREAKDOWN_ROWS = 18;
 
-  const COMMON_SCALE_OPTS = {
-    grid: { color: 'rgba(45, 55, 72, 0.6)', drawTicks: false },
-    border: { color: 'rgba(45, 55, 72, 0.6)' },
-    ticks: { color: '#a0aec0', font: { size: 11 } }
-  };
+  const THEME_COLORS = ['text', 'axis', 'grid', 'accent', 'fill-start', 'fill-end', 'track', 'surface'];
+  const theme = {};
+  const speciesColors = new Map();
+  const chartFont = { family: 'Inter, "Segoe UI", system-ui, sans-serif', size: 12 };
+  const themeColor = name => () => theme[name];
+
+  function readTheme() {
+    const styles = getComputedStyle(document.body);
+    THEME_COLORS.forEach(name => { theme[name] = styles.getPropertyValue('--chart-' + name).trim(); });
+  }
+
+  readTheme();
+  new MutationObserver(function () {
+    readTheme();
+    if (typeof Chart !== 'undefined') {
+      document.querySelectorAll('.chart-wrap canvas').forEach(function (canvas) {
+        Chart.getChart(canvas)?.update('none');
+      });
+    }
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   const TOOLTIP_OPTS = {
-    backgroundColor: '#1a2332',
-    titleColor: '#e2e8f0',
-    bodyColor: '#e2e8f0',
-    borderColor: '#4a5568',
+    backgroundColor: themeColor('surface'),
+    titleColor: themeColor('text'),
+    bodyColor: themeColor('text'),
+    borderColor: themeColor('grid'),
     borderWidth: 1,
     padding: 10,
     titleFont: { size: 12, weight: '600' },
     bodyFont: { size: 12 }
   };
 
-  function colorAt(index) {
-    return PALETTE[index % PALETTE.length];
+  function speciesColor(id) {
+    if (!id) return '#8797ac';
+    if (!speciesColors.has(id)) speciesColors.set(id, PALETTE[speciesColors.size % PALETTE.length]);
+    return speciesColors.get(id);
+  }
+
+  function setSpeciesPalette(species) {
+    species.forEach(row => speciesColor(row.id));
   }
 
   function destroyIfExists(chart) {
     if (chart) {
-      const tooltip = chart.canvas.parentNode && chart.canvas.parentNode.querySelector('.chart-tooltip');
+      const wrapper = chart.canvas.parentNode;
+      const tooltip = wrapper && wrapper.querySelector('.chart-tooltip');
       if (tooltip) {
         tooltip.remove();
       }
       chart.destroy();
+      if (wrapper) wrapper.style.removeProperty('--chart-height');
     }
     return null;
   }
 
-  function baseLineOptions(extra) {
-    const base = {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { labels: { color: '#a0aec0', font: { size: 11 } } },
-        tooltip: TOOLTIP_OPTS
-      },
-      scales: {
-        x: Object.assign({}, COMMON_SCALE_OPTS),
-        y: Object.assign({}, COMMON_SCALE_OPTS, { beginAtZero: true })
+  function categoryScale(vertical) {
+    return {
+      grid: { display: false },
+      border: { display: false },
+      ticks: {
+        color: themeColor('axis'), font: chartFont, padding: 7, maxRotation: 0,
+        autoSkip: !vertical, maxTicksLimit: vertical ? undefined : 8
       }
     };
-    return Object.assign(base, extra || {});
   }
 
-  function baseBarOptions(extra) {
-    const base = {
+  function valueScale(title, decimals = 0) {
+    return {
+      beginAtZero: true,
+      grid: { color: themeColor('grid'), drawTicks: false },
+      border: { display: false, dash: [4, 4] },
+      ticks: {
+        color: themeColor('axis'), font: chartFont, padding: 7, maxTicksLimit: 6,
+        precision: decimals, callback: value => formatFiNumber(value)
+      },
+      title: { display: true, text: title, color: themeColor('axis'), font: chartFont }
+    };
+  }
+
+  function barOptions({ horizontal = false, stacked = false, legend = false, unit = 'Havaintoja', decimals = 0 } = {}) {
+    const category = categoryScale(horizontal);
+    const value = valueScale(unit, decimals);
+    category.stacked = value.stacked = stacked;
+    if (horizontal) {
+      category.ticks.callback = function (index) {
+        const label = this.getLabelForValue(index);
+        const limit = this.chart.width < 420 ? 15 : 22;
+        if (label.length <= limit) return label;
+        const split = label.lastIndexOf(' ', limit);
+        if (split <= 0) return label.slice(0, limit - 1) + '…';
+        const tail = label.slice(split + 1);
+        return [label.slice(0, split), tail.length > limit ? tail.slice(0, limit - 1) + '…' : tail];
+      };
+    }
+    return {
       responsive: true,
       maintainAspectRatio: false,
+      animation: false,
+      indexAxis: horizontal ? 'y' : 'x',
       plugins: {
-        legend: { display: false },
+        legend: {
+          display: legend, position: 'top', align: 'start',
+          labels: { color: themeColor('text'), font: chartFont, usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 16 }
+        },
         tooltip: TOOLTIP_OPTS
       },
-      scales: {
-        x: Object.assign({}, COMMON_SCALE_OPTS, { beginAtZero: true }),
-        y: Object.assign({}, COMMON_SCALE_OPTS, { beginAtZero: true })
-      }
+      scales: horizontal ? { x: value, y: category } : { x: category, y: value }
     };
-    return Object.assign(base, extra || {});
+  }
+
+  function renderChart(canvas, existing, config, height) {
+    if (height) canvas.parentNode.style.setProperty('--chart-height', height + 'px');
+    if (existing) {
+      existing.data = config.data;
+      existing.options = config.options;
+      existing.update('none');
+      return existing;
+    }
+    const title = canvas.closest('.chart-card').querySelector('h3').textContent;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', title);
+    return new Chart(canvas, config);
   }
 
   function formatWeight(value) {
@@ -235,20 +293,22 @@
   }
 
   function tooltipPointColor(point) {
+    const resolved = point.element?.options?.backgroundColor;
+    if (typeof resolved === 'string') return resolved;
     const backgroundColor = point.dataset.backgroundColor;
     const borderColor = point.dataset.borderColor;
 
     if (Array.isArray(backgroundColor)) {
       return backgroundColor[point.dataIndex];
     }
-    if (backgroundColor) {
+    if (typeof backgroundColor === 'string') {
       return backgroundColor;
     }
     if (Array.isArray(borderColor)) {
       return borderColor[point.dataIndex];
     }
 
-    return borderColor || '#a0aec0';
+    return typeof borderColor === 'string' ? borderColor : theme.accent;
   }
 
   function renderBreakdownTooltip(context, rows, valueReader) {
@@ -289,13 +349,18 @@
       + '<div class="chart-tooltip__title">' + escapeHtml(point.label) + '</div>'
       + '<div class="chart-tooltip__count">'
       +   '<span class="chart-tooltip__swatch" style="background:' + escapeHtml(pointColor) + '"></span>'
-      +   '<span>Havainnot: ' + escapeHtml(pointValue) + ' kpl</span>'
+      +   '<span>' + escapeHtml(formatFiNumber(pointValue)) + ' havaintoa</span>'
       + '</div>'
       + groupsHtml
       + hiddenHtml;
 
+    const bounds = context.chart.canvas.parentNode.getBoundingClientRect();
+    const halfWidth = tooltip.offsetWidth / 2;
+    const viewportWidth = document.documentElement.clientWidth;
+    const x = Math.max(halfWidth + 8, Math.min(viewportWidth - halfWidth - 8, bounds.left + tooltipModel.caretX));
+    tooltip.classList.toggle('chart-tooltip--below', bounds.top + tooltipModel.caretY < tooltip.offsetHeight + 20);
     tooltip.style.opacity = 1;
-    tooltip.style.left = tooltipModel.caretX + 'px';
+    tooltip.style.left = x - bounds.left + 'px';
     tooltip.style.top = tooltipModel.caretY + 'px';
   }
 
@@ -308,309 +373,305 @@
     });
   }
 
-  function baseDoughnutOptions() {
-    return {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { position: 'right', labels: { color: '#a0aec0', font: { size: 11 } } },
-        tooltip: Object.assign({}, TOOLTIP_OPTS, {
-          callbacks: {
-            label: function (ctx) {
-              const total = ctx.dataset.data.reduce(function (a, b) { return a + b; }, 0);
-              const pct = total > 0 ? ((ctx.parsed / total) * 100).toFixed(1) : '0.0';
-              return ctx.label + ': ' + ctx.parsed + ' (' + pct + ' %)';
-            }
-          }
-        })
-      }
-    };
+
+  const dayFormat = new Intl.DateTimeFormat('fi-FI', { day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+  const monthFormat = new Intl.DateTimeFormat('fi-FI', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+  function bucketStart(value, granularity) {
+    const date = new Date(value);
+    date.setUTCHours(0, 0, 0, 0);
+    if (granularity === 'month') date.setUTCDate(1);
+    if (granularity === 'week') date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+    return date;
   }
 
-  function renderTimeline(canvas, existing, payload) {
-    const data = (payload && payload.data) || [];
+  function timelineBuckets(rows, payload) {
+    const observed = Array.from(new Set(rows.map(row => row.bucket))).sort();
+    const range = payload.filters?.observedAt || {};
+    const granularity = payload.granularity;
+    const start = bucketStart(range.from || observed[0], granularity);
+    const end = bucketStart(range.to || observed.at(-1), granularity);
+    const buckets = [];
 
-    if (!data.length) {
-      return destroyIfExists(existing);
+    for (const date = start; date <= end && buckets.length <= 366;) {
+      buckets.push(date.toISOString().slice(0, 10));
+      if (granularity === 'month') date.setUTCMonth(date.getUTCMonth() + 1);
+      else date.setUTCDate(date.getUTCDate() + (granularity === 'week' ? 7 : 1));
     }
+    return buckets.length && buckets.length <= 366 ? buckets : observed;
+  }
 
-    const options = baseLineOptions();
-    options.plugins.tooltip = breakdownTooltipOptions(data, function (point) {
-      return point.parsed ? point.parsed.y : '';
-    });
+  function formatBucket(bucket, granularity) {
+    return (granularity === 'month' ? monthFormat : dayFormat).format(new Date(bucket));
+  }
 
-    const config = {
+  function trendFill({ chart }) {
+    const { chartArea, ctx } = chart;
+    if (!chartArea) return theme['fill-start'];
+    const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+    gradient.addColorStop(0, theme['fill-start']);
+    gradient.addColorStop(1, theme['fill-end']);
+    return gradient;
+  }
+
+  const peakLabel = {
+    id: 'fishTimelinePeak',
+    afterDatasetsDraw(chart) {
+      const values = chart.data.datasets[0].data;
+      const peak = Math.max(...values);
+      if (!peak) return;
+      const { x, y } = chart.getDatasetMeta(0).data[values.indexOf(peak)];
+      const { ctx, chartArea } = chart;
+      const label = formatFiNumber(peak);
+      ctx.save();
+      ctx.font = '600 12px ' + chartFont.family;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const width = ctx.measureText(label).width + 16;
+      const left = Math.max(chartArea.left, Math.min(x - width / 2, chartArea.right - width));
+
+      ctx.fillStyle = theme.accent;
+      ctx.beginPath();
+      ctx.roundRect(left, y - 28, width, 20, 6);
+      ctx.fill();
+      ctx.fillStyle = theme.surface;
+      ctx.fillText(label, left + width / 2, y - 18);
+
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = theme.accent;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = theme.surface;
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  function renderTimeline(canvas, existing, payload) {
+    const rows = payload?.data || [];
+    if (!rows.length) return destroyIfExists(existing);
+
+    const rowByDate = new Map(rows.map(row => [row.bucket, row]));
+    const buckets = timelineBuckets(rows, payload);
+    const data = buckets.map(bucket => rowByDate.get(bucket) || { bucket, count: 0 });
+    const options = barOptions();
+    options.layout = { padding: { top: 24, right: 6 } };
+    options.interaction = { mode: 'index', intersect: false };
+    options.plugins.tooltip = breakdownTooltipOptions(data, point => point.parsed.y);
+
+    return renderChart(canvas, existing, {
       type: 'line',
       data: {
-        labels: data.map(function (row) { return row.bucket; }),
+        labels: buckets.map(bucket => formatBucket(bucket, payload.granularity)),
         datasets: [{
-          label: 'Havainnot',
-          data: data.map(function (row) { return row.count; }),
-          borderColor: PALETTE[0],
-          backgroundColor: 'rgba(99, 179, 237, 0.15)',
-          borderWidth: 2,
+          label: 'Havaintoja',
+          data: data.map(row => row.count),
+          borderColor: themeColor('accent'),
+          backgroundColor: trendFill,
+          borderWidth: 2.75,
           fill: true,
-          tension: 0.25,
-          pointRadius: 2,
+          pointRadius: data.length <= 20 ? 4 : 0,
+          pointBackgroundColor: themeColor('accent'),
+          pointBorderColor: themeColor('surface'),
+          pointBorderWidth: 2,
           pointHoverRadius: 5
         }]
       },
-      options: options
-    };
-
-    if (existing) {
-      existing.data = config.data;
-      existing.options = config.options;
-      existing.update('none');
-      return existing;
-    }
-
-    return new Chart(canvas.getContext('2d'), config);
+      options,
+      plugins: [peakLabel]
+    });
   }
 
   function renderTimelineSpecies(canvas, existing, payload) {
-    const data = (payload && payload.data) || [];
+    const data = (payload?.data || []).filter(row => row.group?.id);
+    if (!data.length) return destroyIfExists(existing);
 
-    if (!data.length) {
-      return destroyIfExists(existing);
-    }
-
-    const buckets = Array.from(new Set(data.map(function (r) { return r.bucket; }))).sort();
-    const speciesMap = new Map();
-
+    const buckets = timelineBuckets(data, payload);
+    const species = new Map();
     data.forEach(function (row) {
-      if (!row.group || !row.group.id) {
-        return;
+      const id = row.group.id;
+      if (!species.has(id)) {
+        species.set(id, { id, name: row.group.name || 'Tuntematon', counts: new Map(), total: 0 });
       }
-      if (!speciesMap.has(row.group.id)) {
-        speciesMap.set(row.group.id, {
-          name: row.group.name || 'Tuntematon',
-          values: new Map()
-        });
-      }
-      speciesMap.get(row.group.id).values.set(row.bucket, row.count);
+      const entry = species.get(id);
+      entry.counts.set(row.bucket, row.count);
+      entry.total += row.count;
     });
 
-    const speciesEntries = Array.from(speciesMap.entries()).map(function (entry) {
-      const id = entry[0];
-      const info = entry[1];
-      const total = Array.from(info.values.values()).reduce(function (a, b) { return a + b; }, 0);
-      return { id: id, name: info.name, values: info.values, total: total };
-    }).sort(function (a, b) { return b.total - a.total; });
-
-    const TOP = 8;
-    const top = speciesEntries.slice(0, TOP);
-    const rest = speciesEntries.slice(TOP);
-
-    const datasets = top.map(function (entry, i) {
-      return {
-        label: entry.name,
-        data: buckets.map(function (b) { return entry.values.get(b) || 0; }),
-        backgroundColor: colorAt(i),
-        borderWidth: 0,
-        stack: 'species'
-      };
-    });
-
-    if (rest.length > 0) {
-      const restValues = buckets.map(function (b) {
-        return rest.reduce(function (sum, e) { return sum + (e.values.get(b) || 0); }, 0);
-      });
+    const entries = Array.from(species.values()).sort((a, b) => b.total - a.total);
+    const datasets = entries.slice(0, 8).map(entry => ({
+      label: entry.name,
+      data: buckets.map(bucket => entry.counts.get(bucket) || 0),
+      backgroundColor: speciesColor(entry.id),
+      maxBarThickness: 54
+    }));
+    const remaining = entries.slice(8);
+    if (remaining.length) {
       datasets.push({
-        label: 'Muut (' + rest.length + ')',
-        data: restValues,
-        backgroundColor: '#4a5568',
-        borderWidth: 0,
-        stack: 'species'
+        label: 'Muut (' + remaining.length + ')',
+        data: buckets.map(bucket => remaining.reduce((sum, entry) => sum + (entry.counts.get(bucket) || 0), 0)),
+        backgroundColor: '#8797ac',
+        maxBarThickness: 54
       });
     }
 
-    const config = {
+    const options = barOptions({ stacked: true, legend: true });
+    options.interaction = { mode: 'index', intersect: false };
+    return renderChart(canvas, existing, {
       type: 'bar',
-      data: { labels: buckets, datasets: datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false },
-        plugins: {
-          legend: { labels: { color: '#a0aec0', font: { size: 11 } } },
-          tooltip: TOOLTIP_OPTS
-        },
-        scales: {
-          x: Object.assign({}, COMMON_SCALE_OPTS, { stacked: true }),
-          y: Object.assign({}, COMMON_SCALE_OPTS, { stacked: true, beginAtZero: true })
+      data: { labels: buckets.map(bucket => formatBucket(bucket, payload.granularity)), datasets },
+      options
+    });
+  }
+
+  function formatShare(count, total) {
+    const share = total ? count * 100 / total : 0;
+    return formatFiNumber(share, share > 0 && share < 10 ? 1 : 0) + ' %';
+  }
+
+  const rankingLabels = {
+    id: 'fishRankingLabels',
+    beforeDatasetsDraw(chart) {
+      const { ctx, chartArea } = chart;
+      ctx.save();
+      ctx.fillStyle = theme.track;
+      chart.getDatasetMeta(0).data.forEach(function (row) {
+        ctx.beginPath();
+        ctx.roundRect(chartArea.left, row.y - 4, chartArea.width, 8, 4);
+        ctx.fill();
+      });
+      ctx.restore();
+    },
+    afterDatasetsDraw(chart, args, options) {
+      const { ctx } = chart;
+      const values = chart.data.datasets[0].data;
+      ctx.save();
+      ctx.font = '560 13px ' + chartFont.family;
+      ctx.textBaseline = 'middle';
+      chart.getDatasetMeta(0).data.forEach(function (row, index) {
+        const labelY = row.y - 18;
+        const right = chart.chartArea.right;
+        const left = chart.chartArea.left;
+        const count = formatFiNumber(values[index]);
+        const share = formatShare(values[index], options.total);
+        const countRight = right - 60;
+        const available = countRight - ctx.measureText(count).width - left - 12;
+        let label = chart.data.labels[index];
+        if (ctx.measureText(label).width > available) {
+          while (label.length > 1 && ctx.measureText(label + '…').width > available) label = label.slice(0, -1);
+          label += '…';
         }
+        ctx.textAlign = 'left';
+        ctx.fillStyle = theme.text;
+        ctx.fillText(label, left, labelY);
+        ctx.textAlign = 'right';
+        ctx.fillText(count, countRight, labelY);
+        ctx.fillStyle = theme.axis;
+        ctx.fillText(share, right, labelY);
+      });
+      ctx.restore();
+    }
+  };
+
+  function renderRanking(canvas, existing, rows, labelFor, options = {}) {
+    if (!rows.length) return destroyIfExists(existing);
+
+    const labels = rows.map(labelFor);
+    const values = rows.map(row => Number(row.count));
+    const total = options.total ?? values.reduce((sum, value) => sum + value, 0);
+    const chartOptions = barOptions({ horizontal: true });
+    chartOptions.interaction = { mode: 'index', axis: 'y', intersect: false };
+    chartOptions.scales.x = { display: false, min: 0, max: total || 1 };
+    chartOptions.scales.y.display = false;
+    chartOptions.layout = { padding: { top: 12, right: 2, left: 2 } };
+    chartOptions.plugins.fishRankingLabels = { total };
+    chartOptions.plugins.tooltip = options.breakdown ? breakdownTooltipOptions(rows) : {
+      ...TOOLTIP_OPTS,
+      callbacks: {
+        label: ctx => formatFiNumber(ctx.parsed.x) + ' havaintoa · ' + formatShare(ctx.parsed.x, total)
       }
     };
+    canvas.setAttribute('aria-description', rows.slice(0, 10).map((row, index) =>
+      labels[index] + ': ' + formatFiNumber(row.count) + ', ' + formatShare(row.count, total)
+    ).join('; '));
 
-    if (existing) {
-      existing.data = config.data;
-      existing.options = config.options;
-      existing.update('none');
-      return existing;
-    }
+    return renderChart(canvas, existing, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          data: values,
+          backgroundColor: options.color ? rows.map(options.color) : themeColor('accent'),
+          borderRadius: 4, borderSkipped: false, barThickness: 8
+        }]
+      },
+      options: chartOptions,
+      plugins: [rankingLabels]
+    }, Math.max(105, 12 + rows.length * 48));
+  }
 
-    return new Chart(canvas.getContext('2d'), config);
+  function rankedRows(payload) {
+    return (payload?.data || []).filter(row => row.count > 0).sort((a, b) => b.count - a.count);
   }
 
   function renderTopSpecies(canvas, existing, payload, topN) {
-    const rows = ((payload && payload.data) || [])
-      .filter(function (r) { return r.species && r.species.id; })
-      .slice()
-      .sort(function (a, b) { return b.count - a.count; })
-      .slice(0, topN || 10);
-
-    if (!rows.length) {
-      return destroyIfExists(existing);
-    }
-
-    const config = {
-      type: 'bar',
-      data: {
-        labels: rows.map(function (r) { return r.species.finnishName; }),
-        datasets: [{
-          label: 'Havainnot',
-          data: rows.map(function (r) { return r.count; }),
-          backgroundColor: rows.map(function (_, i) { return colorAt(i); }),
-          borderWidth: 0
-        }]
-      },
-      options: baseBarOptions({ indexAxis: 'y' })
-    };
-
-    if (existing) {
-      existing.data = config.data;
-      existing.options = config.options;
-      existing.update('none');
-      return existing;
-    }
-
-    return new Chart(canvas.getContext('2d'), config);
-  }
-
-  function renderSummaryBars(canvas, existing, payload, labelMapper, colorOffset) {
-    const rows = ((payload && payload.data) || [])
-      .filter(function (r) { return r.count > 0; })
-      .slice()
-      .sort(function (a, b) { return b.count - a.count; });
-
-    if (!rows.length) {
-      return destroyIfExists(existing);
-    }
-
-    const options = baseBarOptions({ indexAxis: 'y' });
-    options.plugins.tooltip = breakdownTooltipOptions(rows);
-
-    const config = {
-      type: 'bar',
-      data: {
-        labels: rows.map(labelMapper),
-        datasets: [{
-          label: 'Havainnot',
-          data: rows.map(function (r) { return r.count; }),
-          rows: rows,
-          backgroundColor: rows.map(function (_, i) { return colorAt(i + (colorOffset || 0)); }),
-          borderWidth: 0
-        }]
-      },
-      options: options
-    };
-
-    if (existing) {
-      existing.data = config.data;
-      existing.options = config.options;
-      existing.update('none');
-      return existing;
-    }
-
-    return new Chart(canvas.getContext('2d'), config);
+    const allSpecies = rankedRows(payload).filter(row => row.species?.id);
+    const total = allSpecies.reduce((sum, row) => sum + Number(row.count), 0);
+    return renderRanking(canvas, existing, allSpecies.slice(0, topN || 10), row => row.species.finnishName, {
+      total, color: row => speciesColor(row.species.id)
+    });
   }
 
   function renderSortingUnits(canvas, existing, payload) {
-    return renderSummaryBars(canvas, existing, payload, function (r) {
-      return r.sortingUnit ? r.sortingUnit.name : 'Tuntematon';
-    }, 3);
+    return renderRanking(canvas, existing, rankedRows(payload), row => row.sortingUnit?.name || 'Tuntematon', { breakdown: true });
   }
 
   function renderCatchLocations(canvas, existing, payload) {
-    return renderSummaryBars(canvas, existing, payload, function (r) {
-      return r.catchLocation ? r.catchLocation.name : 'Tuntematon';
-    }, 5);
+    return renderRanking(canvas, existing, rankedRows(payload), row => row.catchLocation?.name || 'Tuntematon', { breakdown: true });
   }
 
   function renderBatches(canvas, existing, payload) {
-    return renderSummaryBars(canvas, existing, payload, function (r) {
-      return r.batch ? r.batch.code : 'Tuntematon';
-    }, 7);
+    return renderRanking(canvas, existing, rankedRows(payload), row => row.batch?.code || 'Tuntematon', { breakdown: true });
   }
 
   function renderSex(canvas, existing, payload) {
-    const rows = ((payload && payload.data) || []).filter(function (r) { return r.count > 0; });
-
-    if (!rows.length) {
-      return destroyIfExists(existing);
-    }
-
-    const config = {
-      type: 'doughnut',
-      data: {
-        labels: rows.map(function (r) { return SEX_LABELS[r.sex] || r.sex; }),
-        datasets: [{
-          data: rows.map(function (r) { return r.count; }),
-          backgroundColor: rows.map(function (r) { return SEX_COLORS[r.sex] || '#a0aec0'; }),
-          borderColor: '#1a2332',
-          borderWidth: 2
-        }]
-      },
-      options: baseDoughnutOptions()
-    };
-
-    if (existing) {
-      existing.data = config.data;
-      existing.options = config.options;
-      existing.update('none');
-      return existing;
-    }
-
-    return new Chart(canvas.getContext('2d'), config);
+    return renderRanking(canvas, existing, rankedRows(payload), row => SEX_LABELS[row.sex] || row.sex, {
+      color: row => SEX_COLORS[row.sex] || SEX_COLORS.unknown
+    });
   }
 
-  function renderHistogram(canvas, existing, payload, color) {
-    const data = payload && payload.data;
-    const bins = (data && data.bins) || [];
+  function renderHistogram(canvas, existing, payload, unit) {
+    const bins = payload?.data?.bins || [];
+    if (!bins.length) return destroyIfExists(existing);
 
-    if (!bins.length) {
-      return destroyIfExists(existing);
-    }
-
-    const labels = bins.map(function (b) {
-      return Math.round(b.binStart) + '–' + Math.round(b.binEnd);
+    const labels = bins.map(function (bin) {
+      const start = formatFiNumber(bin.binStart, 0);
+      const end = formatFiNumber(bin.binEnd, 0);
+      return start === end ? start : start + '–' + end;
     });
-
-    const config = {
-      type: 'bar',
-      data: {
-        labels: labels,
-        datasets: [{
-          label: 'Havainnot',
-          data: bins.map(function (b) { return b.count; }),
-          backgroundColor: color || PALETTE[0],
-          borderWidth: 0,
-          barPercentage: 1.0,
-          categoryPercentage: 0.95
-        }]
-      },
-      options: baseBarOptions()
+    const options = barOptions();
+    options.scales.x.title = { display: true, text: unit, color: themeColor('axis'), font: chartFont };
+    options.scales.x.ticks.maxTicksLimit = 5;
+    options.scales.x.ticks.callback = index => formatFiNumber(bins[index].binStart, 0);
+    options.plugins.tooltip = {
+      ...TOOLTIP_OPTS,
+      callbacks: { label: ctx => formatFiNumber(ctx.parsed.y) + ' havaintoa' }
     };
 
-    if (existing) {
-      existing.data = config.data;
-      existing.options = config.options;
-      existing.update('none');
-      return existing;
-    }
-
-    return new Chart(canvas.getContext('2d'), config);
+    return renderChart(canvas, existing, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          data: bins.map(bin => bin.count),
+          backgroundColor: themeColor('accent'),
+          borderRadius: 3, borderSkipped: false,
+          barPercentage: 0.94, categoryPercentage: 1
+        }]
+      },
+      options
+    });
   }
 
   function renderCatchLocationSpeciesComparison(canvas, existing, payload, metric) {
@@ -668,21 +729,25 @@
       return a.name.localeCompare(b.name);
     });
 
-    const datasets = species.map(function (entry, index) {
+    const datasets = species.map(function (entry) {
       return {
         label: entry.name,
         data: locations.map(function (location) {
           const value = values.get(location.id + '|' + entry.id);
           return value === undefined ? null : value;
         }),
-        backgroundColor: colorAt(index),
-        borderWidth: 0,
+        backgroundColor: speciesColor(entry.id),
+        borderRadius: 3,
+        borderSkipped: false,
+        maxBarThickness: metricConfig.stacked ? 24 : 14,
         stack: metricConfig.stacked ? 'comparison' : undefined
       };
     });
 
-    const options = baseBarOptions({ indexAxis: 'y' });
-    options.plugins.legend = { labels: { color: '#a0aec0', font: { size: 11 } } };
+    const options = barOptions({
+      horizontal: true, stacked: metricConfig.stacked, legend: species.length > 1,
+      unit: metricConfig.axisLabel, decimals: metricConfig.decimals
+    });
     options.plugins.tooltip = Object.assign({}, TOOLTIP_OPTS, {
       callbacks: {
         label: function (ctx) {
@@ -690,31 +755,15 @@
         }
       }
     });
-    options.scales.x.stacked = metricConfig.stacked;
-    options.scales.y.stacked = metricConfig.stacked;
-    options.scales.x.title = {
-      display: true,
-      text: metricConfig.axisLabel,
-      color: '#a0aec0'
-    };
-
-    const config = {
+    const rowHeight = metricConfig.stacked ? 36 : 20 + species.length * 14;
+    return renderChart(canvas, existing, {
       type: 'bar',
       data: {
         labels: locations.map(function (location) { return location.name; }),
         datasets: datasets
       },
       options: options
-    };
-
-    if (existing) {
-      existing.data = config.data;
-      existing.options = config.options;
-      existing.update('none');
-      return existing;
-    }
-
-    return new Chart(canvas.getContext('2d'), config);
+    }, Math.max(250, locations.length * rowHeight + 75));
   }
 
   function renderCatchLocationSexComparison(canvas, existing, payload) {
@@ -752,7 +801,9 @@
       return destroyIfExists(existing);
     }
 
-    const sexes = ['male', 'female', 'unknown'];
+    const sexes = ['male', 'female', 'unknown'].filter(sex =>
+      locations.some(location => counts.get(location.id + '|' + sex))
+    );
     const datasets = sexes.map(function (sex) {
       const rawCounts = locations.map(function (location) {
         return counts.get(location.id + '|' + sex) || 0;
@@ -765,43 +816,31 @@
         }),
         rawCounts: rawCounts,
         backgroundColor: SEX_COLORS[sex] || '#a0aec0',
-        borderWidth: 0,
+        borderRadius: 3,
+        borderSkipped: false,
+        maxBarThickness: 24,
         stack: 'sex'
       };
     });
 
-    const options = baseBarOptions({ indexAxis: 'y' });
-    options.plugins.legend = { labels: { color: '#a0aec0', font: { size: 11 } } };
+    const options = barOptions({ horizontal: true, stacked: true, legend: true, unit: 'Osuus havainnoista (%)' });
     options.plugins.tooltip = Object.assign({}, TOOLTIP_OPTS, {
       callbacks: {
         label: function (ctx) {
           const count = ctx.dataset.rawCounts[ctx.dataIndex] || 0;
-          return ctx.dataset.label + ': ' + formatFiNumber(ctx.parsed.x, 1) + ' % (' + count + ' kpl)';
+          return ctx.dataset.label + ': ' + formatFiNumber(ctx.parsed.x, 1) + ' % (' + formatFiNumber(count) + ' kpl)';
         }
       }
     });
-    options.scales.x.stacked = true;
     options.scales.x.max = 100;
-    options.scales.x.title = { display: true, text: '%', color: '#a0aec0' };
-    options.scales.y.stacked = true;
-
-    const config = {
+    return renderChart(canvas, existing, {
       type: 'bar',
       data: {
         labels: locations.map(function (location) { return location.name; }),
         datasets: datasets
       },
       options: options
-    };
-
-    if (existing) {
-      existing.data = config.data;
-      existing.options = config.options;
-      existing.update('none');
-      return existing;
-    }
-
-    return new Chart(canvas.getContext('2d'), config);
+    }, Math.max(250, locations.length * 36 + 75));
   }
 
   function renderScatter(canvas, existing, observations) {
@@ -811,10 +850,10 @@
       if (obs.lengthMm == null || obs.weightG == null) {
         return;
       }
-      const key = obs.species && obs.species.id ? obs.species.id : 'unknown';
+      const key = obs.species?.id || null;
       const name = obs.species && obs.species.finnishName ? obs.species.finnishName : 'Tuntematon';
       if (!groups.has(key)) {
-        groups.set(key, { name: name, points: [] });
+        groups.set(key, { id: key, name: name, points: [] });
       }
       groups.get(key).points.push({
         x: obs.lengthMm,
@@ -825,14 +864,15 @@
 
     const datasets = Array.from(groups.values())
       .sort(function (a, b) { return b.points.length - a.points.length; })
-      .map(function (g, i) {
+      .map(function (g) {
+        const color = speciesColor(g.id);
         return {
           label: g.name,
           data: g.points,
-          backgroundColor: colorAt(i),
-          borderColor: colorAt(i),
-          pointRadius: 3,
-          pointHoverRadius: 5
+          backgroundColor: color + 'a6',
+          borderColor: color,
+          pointRadius: 3.5,
+          pointHoverRadius: 6
         };
       });
 
@@ -840,47 +880,29 @@
       return destroyIfExists(existing);
     }
 
-    const config = {
-      type: 'scatter',
-      data: { datasets: datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { labels: { color: '#a0aec0', font: { size: 11 } } },
-          tooltip: Object.assign({}, TOOLTIP_OPTS, {
-            callbacks: {
-              label: function (ctx) {
-                const sex = SEX_LABELS_LOWER[ctx.raw.sex] || 'ei tiedossa';
-                return ctx.dataset.label + ', ' + sex + ': ' + ctx.parsed.x + ' mm, ' + ctx.parsed.y + ' g';
-              }
-            }
-          })
-        },
-        scales: {
-          x: Object.assign({}, COMMON_SCALE_OPTS, {
-            title: { display: true, text: 'Pituus (mm)', color: '#a0aec0' }
-          }),
-          y: Object.assign({}, COMMON_SCALE_OPTS, {
-            title: { display: true, text: 'Paino (g)', color: '#a0aec0' },
-            beginAtZero: true
-          })
+    const options = barOptions({ legend: datasets.length > 1 });
+    options.scales.x = { ...valueScale('Pituus (mm)'), beginAtZero: false };
+    options.scales.y = valueScale('Paino (g)');
+    options.interaction = { mode: 'nearest', intersect: true };
+    options.plugins.tooltip = {
+      ...TOOLTIP_OPTS,
+      callbacks: {
+        label(ctx) {
+          const sex = SEX_LABELS_LOWER[ctx.raw.sex] || 'ei tiedossa';
+          return ctx.dataset.label + ', ' + sex + ': ' + formatFiNumber(ctx.parsed.x) + ' mm, ' + formatFiNumber(ctx.parsed.y) + ' g';
         }
       }
     };
-
-    if (existing) {
-      existing.data = config.data;
-      existing.options = config.options;
-      existing.update('none');
-      return existing;
-    }
-
-    return new Chart(canvas.getContext('2d'), config);
+    return renderChart(canvas, existing, {
+      type: 'scatter',
+      data: { datasets: datasets },
+      options
+    });
   }
 
   window.DashboardCharts = {
     PALETTE: PALETTE,
+    setSpeciesPalette: setSpeciesPalette,
     destroyIfExists: destroyIfExists,
     renderTimeline: renderTimeline,
     renderTimelineSpecies: renderTimelineSpecies,

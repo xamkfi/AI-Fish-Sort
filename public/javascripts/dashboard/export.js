@@ -9,13 +9,6 @@
     'Pituus (mm)', 'Paino (g)', 'AI-luottamus'
   ];
 
-  const CHART_BG = '#0f1117';
-  const CARD_BG = '#1a2332';
-  const TEXT = '#e2e8f0';
-  const TEXT_MUTED = '#a0aec0';
-  const TEXT_DIM = '#718096';
-  const ACCENT = '#63b3ed';
-
   function $(id) {
     return document.getElementById(id);
   }
@@ -132,6 +125,15 @@
   }
 
   function buildReport() {
+    // Chart canvases are transparent and use the dashboard's active text colors.
+    const styles = getComputedStyle(document.body);
+    const CHART_BG = styles.getPropertyValue('--canvas').trim();
+    const CARD_BG = styles.getPropertyValue('--surface').trim();
+    const TEXT = styles.getPropertyValue('--text').trim();
+    const TEXT_MUTED = styles.getPropertyValue('--secondary').trim();
+    const TEXT_DIM = styles.getPropertyValue('--muted').trim();
+    const ACCENT = styles.getPropertyValue('--accent').trim();
+
     const kpis = [
       { label: 'Havaintoja', value: statValue('count'), sub: '' },
       { label: 'Kokonaispaino', value: statValue('totalWeight'), sub: 'kg' },

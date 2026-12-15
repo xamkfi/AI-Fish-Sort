@@ -44,9 +44,20 @@
     const labelEl = root.querySelector('.multi-dropdown__label');
     const panel = root.querySelector('.multi-dropdown__panel');
     const list = root.querySelector('.multi-dropdown__list');
+    button.id = root.id + '-button';
+    labelEl.id = root.id + '-value';
+    panel.id = root.id + '-options';
+    button.setAttribute('aria-controls', panel.id);
+    button.setAttribute('aria-expanded', 'false');
+    const fieldLabel = button.labels[0];
+    if (fieldLabel) {
+      fieldLabel.id = root.id + '-label';
+      button.setAttribute('aria-labelledby', fieldLabel.id + ' ' + labelEl.id);
+    }
 
     function updateLabel() {
       const values = Array.from(selected);
+      button.removeAttribute('title');
       if (values.length === 0) {
         labelEl.textContent = allLabel;
         labelEl.classList.add('multi-dropdown__label--placeholder');
@@ -57,6 +68,7 @@
       if (values.length === 1) {
         const match = items.find(function (i) { return i.value === values[0]; });
         labelEl.textContent = match ? match.label : values[0];
+        button.title = labelEl.textContent;
         return;
       }
 
@@ -149,11 +161,13 @@
       clear: clear,
       open: function () {
         panel.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
         root.classList.add('is-open');
         openDropdowns.add(instance);
       },
       close: function () {
         panel.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
         root.classList.remove('is-open');
         openDropdowns.delete(instance);
       },

@@ -96,7 +96,13 @@ resetDatabase
 **Komento poistaa tietokannan sisällön. Sitä ei käytetä tuotannossa eikä päivityksissä.**
 Demoseedaukseen kuuluu oletusylläpitäjä `admin` / `admin123`; tuotantopalvelin ei käytä sitä.
 
-Mock-up dataa voidaan myös generoida lisää ajamalla generate-data.bat skripti. Skripti lisää tietokantaan satunnaisia kalahavaintoja hyödyntäen api rajapintoja
+Kun demokalalajit, lajitteluyksiköt ja erät ovat valmiina, aja Windowsissa `generate-week.bat`.
+Linuxin palvelinasennuksessa vastaava komento on `./generate-week.sh`.
+Nimi on säilytetty yhteensopivuuden vuoksi. Generaattori luo 45 000 havaintoa viimeisten
+63 päivän ajalle kuluva päivä mukaan lukien. Etusivu avautuu samalle ajanjaksolle.
+Uusi ajo korvaa vain tämän generaattorin edellisen aineiston. Muut havainnot säilyvät.
+
+`generate-data.bat` lisää yksittäisiä satunnaisia kalahavaintoja API-rajapinnan kautta.
 
 ## Huomioitavaa
 
