@@ -2,15 +2,15 @@
 set -euo pipefail
 
 if [[ $# == 1 && $1 == --help ]]; then
-  echo 'Run ./ops/generate-week.sh to replace its previous demo observations with 45,000 new observations for the last 63 days including today.'
+  echo 'Run ./generate-week.sh to replace its previous demo observations with 45,000 new observations for the last 63 days including today.'
   exit 0
 fi
 if (( $# != 0 )); then
-  echo 'Unexpected arguments. See ./ops/generate-week.sh --help.' >&2
+  echo 'Unexpected arguments. See ./generate-week.sh --help.' >&2
   exit 2
 fi
 
-project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$project"
 
 if [[ ! -s .deploy/current-version ]] || ! APP_VERSION=$(cat .deploy/current-version) || [[ -z "$APP_VERSION" ]]; then

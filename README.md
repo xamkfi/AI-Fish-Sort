@@ -20,7 +20,7 @@ Käytössä olevia teknologioita:
 - **HBS / Handlebars** – palvelinpuolen näkymien renderöintiin
 - **Docker** – sovelluksen ja tietokannan ajamiseen kontteina
 
-## Kolme pääkomentoa
+## Projektin viisi komentoa
 
 Aja komennot projektin juurikansiosta. Ensimmäisellä kerralla riittää **kickstart**.
 
@@ -29,6 +29,8 @@ Aja komennot projektin juurikansiosta. Ensimmäisellä kerralla riittää **kick
 | Ensiasennus omalla koneella | `.\kickstart.bat --demo` | `./kickstart.sh --demo` |
 | Paikallisten koodimuutosten jälkeen | `.\rebuild.bat` | `./rebuild.sh` |
 | Tuotantopalvelimen päivitys GitHubista | `.\deploy.bat` | `./deploy.sh` palvelimella |
+| Kaksi uutta havaintoa minuutissa | `.\generate-data.bat` | `./generate-data.sh` |
+| 45 000 demohavaintoa 63 päivälle | `.\generate-week.bat` paikallisesti | `./generate-week.sh` palvelimella |
 
 ### 1. Kickstart asentaa paikallisen ympäristön
 
@@ -72,6 +74,21 @@ Paikalliset julkaisemattomat muutokset jäävät omalle koneelle. Käytä tuotan
 [palvelimen asennus- ja päivitysohjetta](docs/linux-deployment.md).
 Paikallista demotunnusta ei luoda tuotantoon.
 
+### 4. Generate-data lisää havaintoja jatkuvasti
+
+Käynnistä sovellus ensin. Generaattori lisää kaksi havaintoa minuutissa
+sovelluksen rajapinnan kautta ja lukee asetukset projektin `.env`-tiedostosta.
+Lopeta painamalla Ctrl+C generaattorin ikkunassa.
+
+### 5. Generate-week uusii demohavainnot
+
+Generaattori korvaa vain itse luomansa aiemmat demohavainnot. Windowsin
+`generate-week.bat` käyttää paikallista kantaa ja Linuxin `generate-week.sh`
+palvelimen sovelluskonttia.
+
+Asenna Node.js ja projektin riippuvuudet (`npm ci`) ennen kuin ajat
+`generate-data`-komennon tai Windowsin `generate-week.bat`-komennon.
+
 ### Lisätiedot kehittäjille
 
 Paikallinen Docker-asennus käyttää `docker-compose.local.yml`-tiedostoa,
@@ -92,9 +109,6 @@ julkisen `/api/dashboard`-lukureitin kautta.
 
 Nämä työkalut ovat `ops/`-kansiossa. Niitä ei tarvita normaaliin käynnistykseen.
 
-- `ops/generate-week.bat` (paikallinen Windows) ja `ops/generate-week.sh`
-  (Linux-palvelin) korvaavat vain generaattorin edellisen 63 päivän aineiston.
-- `ops/generate-data.bat` lisää satunnaisia havaintoja API:n kautta.
 - `ops/seed.sh` ajaa palvelimen dataseedit erikseen. Valinta `--local` käyttää
   kehityskantaa ja paikallista Node.js-asennusta.
 - `ops/backup.bat` lataa palvelimen varmuuskopion Windows-koneelle.

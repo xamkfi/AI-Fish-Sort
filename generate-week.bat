@@ -1,13 +1,13 @@
 @echo off
 setlocal
-cd /d "%~dp0.." || exit /b 1
+cd /d "%~dp0" || exit /b 1
 
 if /i "%~1"=="--help" (
-    echo Run ops\generate-week.bat to replace its previous demo observations with 45,000 new observations for the last 63 days including today.
+    echo Run generate-week.bat to replace its previous demo observations with 45,000 new observations for the last 63 days including today.
     exit /b 0
 )
 if not "%~1"=="" (
-    echo Unexpected arguments. See ops\generate-week.bat --help. >&2
+    echo Unexpected arguments. See generate-week.bat --help. >&2
     exit /b 2
 )
 if exist ".deploy\current-version" (
