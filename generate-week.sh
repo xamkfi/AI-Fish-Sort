@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -euo pipefail
 
 if [[ $# == 1 && $1 == --help ]]; then
-  echo 'Run ./generate-week.sh to replace its previous demo observations with 45,000 new observations for the last 63 days including today.'
+  echo 'bash generate-week.sh   Uusii 45 000 demohavaintoa 63 päivälle paikallisesti tai palvelimella.'
   exit 0
 fi
 if (( $# != 0 )); then
@@ -10,17 +11,19 @@ if (( $# != 0 )); then
   exit 2
 fi
 
-project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-cd "$project"
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
-if [[ ! -s .deploy/current-version ]] || ! APP_VERSION=$(cat .deploy/current-version) || [[ -z "$APP_VERSION" ]]; then
-  echo 'Missing deployed application version.' >&2
-  exit 1
+# Kickstart runs a standalone app container with its own database settings.
+if [[ ! -d .deploy ]]; then
+  source ./ops/local.sh
+  exists "$app" || fail 'Paikallinen sovellus puuttuu. Aja ensin bash kickstart.sh.'
+  [[ $("$engine" inspect --format '{{.State.Running}}' "$app") == true ]] ||
+    fail 'Paikallinen sovellus on pysäytetty. Aja ensin bash rebuild.sh.'
+  exec "$engine" exec -i -w /app/bin -e "DB_HOST=$db" -e DB_PORT=3306 "$app" node - < bin/generate-demo-week.js
 fi
-export APP_VERSION
 
+# Compose exec finds the running service by project and service name.
 exec 9>.deploy/deploy.lock
 flock -n 9 || { echo 'Another database or deployment command is already running.' >&2; exit 1; }
-source "$project/ops/common.sh"
-
-"${COMPOSE[@]}" exec -T -w /app/bin api node - < "$ROOT/bin/generate-demo-week.js"
+docker compose --env-file "$PWD/.env" -f "$PWD/docker-compose.yml" -p aifishsort \
+  exec -T -w /app/bin api node - < bin/generate-demo-week.js
