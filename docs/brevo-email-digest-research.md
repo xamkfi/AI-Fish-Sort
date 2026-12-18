@@ -7,7 +7,7 @@ Status: Research / proposal (no code changes yet)
 
 Send a periodic (weekly) synopsis of the dashboard's fish-sorting data to the client by email, using **Brevo** as the sending provider. The solution must:
 
-- Run in the production **Windows deployment** (app runs in Docker, started with `rebuild-docker.bat` / `deploy.bat`).
+- Run in the **container deployment** (app runs in Docker, started with `rebuild.bat` locally, `deploy.bat` for the Linux server).
 - Be developable and testable on a **Bazzite** (immutable Fedora Linux) dev machine without sending real client emails.
 - Be as **simple as possible** — this is a low-volume, single-recipient notification, not a marketing campaign.
 
@@ -109,14 +109,14 @@ Design the digest once in Brevo's editor, then send with `templateId` and a `par
 
 The client's Windows host runs the app in Docker. Options:
 
-1. **In-process scheduler (`node-cron`)** — RECOMMENDED. One tiny dependency; start the cron in `bin/www` (or `app.js`) after DB init. `cron.schedule('0 8 * * 1', …)` = every Monday 08:00. Runs identically in Docker-on-Windows and on Bazzite — **no host OS configuration needed**, survives `rebuild-docker` because it's part of the app.
+1. **In-process scheduler (`node-cron`)** — RECOMMENDED. One tiny dependency; start the cron in `bin/www` (or `app.js`) after DB init. `cron.schedule('0 8 * * 1', …)` = every Monday 08:00. Runs identically in Docker-on-Windows and on Bazzite — **no host OS configuration needed**, survives `rebuild` because it's part of the app.
    - Caveat: fires only while the app is running (which is exactly how the dashboard is used), and uses the container's timezone — set `TZ=Europe/Helsinki` in the Dockerfile/compose.
 2. **Windows Task Scheduler / cron hitting an endpoint** — e.g. `POST /admin/digest/send` with an API key. More moving parts outside the repo, needs the host machine awake; skip unless we later want OS-level control.
 3. **Brevo `scheduledAt`** — only schedules a *single* future send (beta), not recurring. Not a scheduler.
 
 ## 6. Dev & test workflow on Bazzite (vs Windows deployment)
 
-Because the app is plain Node + Docker, development on Bazzite is already supported (`StartDatabase` equivalent: `docker/podman compose -f MySQL/… up`, then `npm start`). For the email piece specifically:
+Because the app is plain Node + Docker, development on Bazzite is already supported (`./kickstart.sh` for setup, `./rebuild.sh` for local changes). For the email piece specifically:
 
 - **Dry-run mode**: gate all sending behind `DIGEST_DRY_RUN=1` — build the HTML but don't call Brevo; write it to `digest-preview.html` (already the existing pattern) or log it. This requires zero Brevo infrastructure to iterate on layout/data.
 - **Self-send mode**: with a real Brevo key, send digests **only to your own verified sender address** (`DIGEST_RECIPIENTS=you@example.com` in `.env`) — never the client's address in dev.

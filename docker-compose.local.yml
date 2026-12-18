@@ -1,4 +1,4 @@
-# Existing Windows development database. StartDatabase.bat preserves its project
+# Existing development database. kickstart.sh preserves its Compose project
 # name, and therefore the existing ai-fish-sort-db_mysql_data volume.
 services:
   db:

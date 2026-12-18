@@ -66,10 +66,13 @@ module.exports = {
 
     await queryInterface.addIndex('fish_observations', ['observedAt']);
     await queryInterface.addIndex('fish_observations', ['speciesId']);
-    await queryInterface.addIndex('fish_observations', ['locationId']);
     await queryInterface.addIndex('fish_observations', ['sex']);
     await queryInterface.addIndex('fish_observations', ['speciesId', 'observedAt']);
-    await queryInterface.addIndex('fish_observations', ['locationId', 'observedAt']);
+    const columns = await queryInterface.describeTable('fish_observations');
+    if (columns.locationId) {
+      await queryInterface.addIndex('fish_observations', ['locationId']);
+      await queryInterface.addIndex('fish_observations', ['locationId', 'observedAt']);
+    }
   },
 
   async down(queryInterface, Sequelize) {

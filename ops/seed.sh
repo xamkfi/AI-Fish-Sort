@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' 'Usage: seed.sh [--local] [SEED_FILE ...]' \
+  printf '%s\n' 'Usage: ops/seed.sh [--local] [SEED_FILE ...]' \
     'With no seed files specified, runs every seed for the selected environment.' \
     'Production runs all data seeds. The demo admin seed is for --local only.'
 }
@@ -17,7 +17,7 @@ if [[ ${1:-} == --help ]]; then
   exit 0
 fi
 
-project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$project"
 
 # Restrict Sequelize to the selected files while keeping its normal seed history.

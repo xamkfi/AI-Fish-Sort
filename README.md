@@ -20,89 +20,86 @@ Käytössä olevia teknologioita:
 - **HBS / Handlebars** – palvelinpuolen näkymien renderöintiin
 - **Docker** – sovelluksen ja tietokannan ajamiseen kontteina
 
-## Järjestelmän asennus
+## Kolme pääkomentoa
 
-Linux-palvelimen asennus, HTTPS, päivitykset ja varmuuskopiointi on kuvattu tiedostossa
-[docs/linux-deployment.md](docs/linux-deployment.md). Palvelimella `docker-compose.yml`
-ajaa MySQL:n, migraatiot ja omasta Git-koodista rakennetun backendin.
-Backend-imagea ei haeta ulkoisesta rekisteristä. Ulkoiset pohjaimaget ovat Node.js ja MySQL.
+Aja komennot projektin juurikansiosta. Ensimmäisellä kerralla riittää **kickstart**.
 
-Alla olevat ohjeet koskevat paikallista kehitystä Windowsissa.
+| Milloin | Windows (PowerShell) | Linux (Bash) |
+|---|---|---|
+| Ensiasennus omalla koneella | `.\kickstart.bat --demo` | `./kickstart.sh --demo` |
+| Paikallisten koodimuutosten jälkeen | `.\rebuild.bat` | `./rebuild.sh` |
+| Tuotantopalvelimen päivitys GitHubista | `.\deploy.bat` | `./deploy.sh` palvelimella |
 
-### 1. Käynnistä tietokanta
+### 1. Kickstart asentaa paikallisen ympäristön
 
-Aja ensin tietokannan käynnistyskomento:
+Windowsissa tarvitset Docker Desktopin (Linux-kontit) ja Git for Windowsin, joka
+sisältää Git Bashin. Linuxissa käytä Dockeria ja Compose-lisäosaa tai Podmania.
+Node.js ja npm-riippuvuudet asennetaan kontteihin. Jos latasit ZIP-paketin ja
+suoritusoikeus puuttuu, käytä esimerkiksi komentoa `bash kickstart.sh --demo`.
 
-```bash
-StartDatabase
-```
+Käynnistä Docker tai Podman ja aja taulukon ensimmäinen komento. Se luo puuttuvan
+`.env`-tiedoston satunnaisilla salaisuuksilla, käynnistää MySQL:n, odottaa
+yhteyttä, alustaa tietokannan ja ajaa puuttuvat migraatiot ja seedit.
+Lopuksi se ajaa **rebuildin automaattisesti**.
 
-Tämä käyttää projektin juuressa olevaa **docker-compose.local.yml**-tiedostoa.
-Oletusportti on 3306; sitä voi vaihtaa `.env`:n `DB_PORT`-asetuksella.
-Compose-projektin nimi `ai-fish-sort-db` säilyttää aiemmin käytetyn tietokantavolumen.
-Nykyisen paikallisen root-salasanan pitää olla `.env`:n `DB_PASSWORD`-asetuksessa.
-Paikallisen MySQL:n portti sidotaan `.env`:n `LOCAL_DB_BIND_ADDRESS`-osoitteeseen
-(oletus `127.0.0.1`). Jos `DB_HOST` käyttää oman koneen lähiverkko-osoitetta, aseta sama
-IPv4-osoite myös tähän. Linux-tuotantokannan porttia ei julkaista verkkoon.
+Avaa [etusivu](http://localhost:3000/) tai [hallinnan kirjautuminen](http://localhost:3000/login).
+Uuden paikallisen asennuksen tunnus on **admin** ja salasana **admin123**.
+Jos salasana on jo vaihdettu, käytä nykyistä salasanaa.
 
-### 2. Yhdistämisosoite ja tunnukset
-Tietokanta-asetukset luetaan `.env`:stä: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` ja `DB_PASSWORD`. Sovellus ja Sequelize-migraatiot käyttävät yhteistä `config/config.js`-tiedostoa. Vanhaa JSON-asetustiedostoa ei tarvita eikä lueta. Kopioi uuden asennuksen pohjaksi `.env.example` ja täytä oman ympäristön arvot.
+- `--demo` lisää 45 000 havaintoa viimeisille 63 päivälle, jos generaattorin
+  aineistoa ei vielä ole. Ilman valintaa asennus sisältää tavalliset seedit ja
+  niiden kymmenen kiinteälle päivämäärälle kirjattua havaintoa.
+- Jos taulut ovat jo olemassa mutta ylläpitäjä puuttuu, aja kickstart uudelleen.
+  Samoin toimitaan, jos projektiin tulee uusia migraatioita tai seedejä.
+  Säilytä olemassa olevan tietokannan `.env` ja alkuperäinen MySQL-salasana.
+- Jos molemmat konttityökalut ovat asennettuina, voit valita Podmanin
+  komennolla `export FISH_CONTAINER_ENGINE=podman` ennen paikallisia komentoja.
 
-Luo `SESSION_SECRET`-asetukseen oma satunnainen arvo esimerkkitiedoston ohjeella.
-Paikallinen Docker-käynnistin käyttää kehitystilaa (`NODE_ENV=development`), paikallista
-HTTP-yhteyttä ja samaa automaattista taulujen luontia kuin paikallinen `npm start`.
-Linux-palvelimen Compose käyttää tuotantotilaa ja erikseen ajettavia migraatioita.
+### 2. Rebuild päivittää paikallisen sovelluksen
 
-Paikallinen `npm start` käyttää `.env`:n tietokantahostia ja julkaistua porttia.
-Windowsin `rebuild-docker.bat` yhdistää backendin ja MySQL:n verkkoon `ai-fish-sort-net`
-ja käyttää siellä osoitetta `aifishsort_mysql:3306`. Tämä toimii riippumatta siitä,
-mihin oman koneen osoitteeseen tai porttiin MySQL on julkaistu. Tarvittaessa kontin
-osoitteen voi korvata ympäristömuuttujilla `FISH_DB_HOST` ja `FISH_DB_PORT`.
-Bearer-avain tulee asetuksesta `SORTER_API_BEARER_TOKEN`; sitä käytetään kaikkien koneen
-`/api/v1`-datahakujen ja lähetysten Authorization-otsakkeessa. Dashboard käyttää julkista
-`/api/dashboard`-lukureittiä ja pitää palvelimen avaimen bäkkärissä.
+Rebuild käyttää nykyisen projektikansion koodia. Se käynnistää tarvittaessa
+pysäytetyn MySQL-kontin, rakentaa sovelluksen, tarkistaa tietokantayhteyden
+ja korvaa sovelluskontin. Lopuksi se tarkistaa `/health`-osoitteen.
+Tietokanta, salasanat ja havainnot säilyvät. Rebuild ei hae koodia GitHubista
+eikä aja migraatioita, seedejä tai automaattista taulujen luontia.
 
-### 3. Käynnistä sovellus Dockerilla
+### 3. Deploy päivittää tuotantopalvelimen
 
-Kun tietokanta on käynnissä ja yhdistämisosoite on oikein, aja seuraava komento:
+Windowsin `deploy.bat` käynnistää palvelimen `deploy.sh`-komennon SSH:n kautta.
+Palvelin hakee GitHubin `main`-haaran muutokset, rakentaa Docker-imaget,
+varmistaa olemassa olevan tietokannan, ajaa migraatiot ja tarkistaa käynnistyksen.
+Paikalliset julkaisemattomat muutokset jäävät omalle koneelle. Käytä tuotannossa
+[palvelimen asennus- ja päivitysohjetta](docs/linux-deployment.md).
+Paikallista demotunnusta ei luoda tuotantoon.
 
-```bash
-rebuild-docker
-```
+### Lisätiedot kehittäjille
 
-Tämä komento sulkee olemassa olevan kontin, rakentaa tarvittavat osat uudelleen ja käynnistää kontin uudestaan.
+Paikallinen Docker-asennus käyttää `docker-compose.local.yml`-tiedostoa,
+`ai-fish-sort-db`-projektia ja sen tietokantavolyymia. Podman säilyttää
+`aifishsort_mysql_data`-volyymin. Kontit käyttävät `ai-fish-sort-net`-verkkoa
+ja MySQL-osoitetta `aifishsort_mysql:3306`. Sovelluksen paikallisen portin voi
+vaihtaa `FISH_HTTP_PORT`-ympäristömuuttujalla ennen kickstartia tai rebuildia.
 
-### 4. Vaihtoehtoinen käynnistystapa
+Jos ajat sovellusta erikseen Node.js:llä, asenna riippuvuudet komennolla
+`npm ci --include=dev`. Käytä paikallisen MySQL:n `.env`-asetuksia
+`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` ja `DB_PASSWORD`. Dockerissa
+`LOCAL_DB_BIND_ADDRESS` määrittää julkaistun osoitteen (oletus `127.0.0.1`).
+Vapauta sovelluksen portti ennen komentoa `npm start`.
+`/api/v1` käyttää `SORTER_API_BEARER_TOKEN`-avainta, ja etusivu hakee tilastot
+julkisen `/api/dashboard`-lukureitin kautta.
 
-Jos Node.js on asennettuna suoraan koneelle, sovelluksen voi käynnistää myös ilman Dockeria komennolla:
+### Erilliset ylläpitotyökalut
 
-```bash
-npm start
-```
+Nämä työkalut ovat `ops/`-kansiossa. Niitä ei tarvita normaaliin käynnistykseen.
 
-Tätä tapaa voidaan käyttää esimerkiksi kehitysympäristössä, jos halutaan ajaa Node.js-sovellusta paikallisesti ilman Docker-konttia.
-
-Paikallisen Bazzite/Podman-kehityksen `start.sh`, `start-database.sh` ja `rebuild.sh`
-ovat kehityskäyttöä varten. Linux-tuotantopalvelin päivitetään `deploy.sh`-tiedostolla;
-Windowsilta saman etäpäivityksen tekee `deploy.bat`.
-
-### 5. Paikallinen testidata
-Uuden tyhjän kehityskannan voi alustaa komennolla `npm run db:migrate` ja halutessaan
-täyttää demodatalla komennolla `npm run db:seed` ennen sovelluksen ensimmäistä käynnistystä.
-Vain paikallisen kehityskannan voi tarvittaessa tyhjentää ja luoda uudelleen komennolla:
-```bash
-resetDatabase
-```
-**Komento poistaa tietokannan sisällön. Sitä ei käytetä tuotannossa eikä päivityksissä.**
-Demoseedaukseen kuuluu oletusylläpitäjä `admin` / `admin123`; tuotantopalvelin ei käytä sitä.
-
-Kun demokalalajit, lajitteluyksiköt ja erät ovat valmiina, aja Windowsissa `generate-week.bat`.
-Linuxin palvelinasennuksessa vastaava komento on `./generate-week.sh`.
-Nimi on säilytetty yhteensopivuuden vuoksi. Generaattori luo 45 000 havaintoa viimeisten
-63 päivän ajalle kuluva päivä mukaan lukien. Etusivu avautuu samalle ajanjaksolle.
-Uusi ajo korvaa vain tämän generaattorin edellisen aineiston. Muut havainnot säilyvät.
-
-`generate-data.bat` lisää yksittäisiä satunnaisia kalahavaintoja API-rajapinnan kautta.
+- `ops/generate-week.bat` (paikallinen Windows) ja `ops/generate-week.sh`
+  (Linux-palvelin) korvaavat vain generaattorin edellisen 63 päivän aineiston.
+- `ops/generate-data.bat` lisää satunnaisia havaintoja API:n kautta.
+- `ops/seed.sh` ajaa palvelimen dataseedit erikseen. Valinta `--local` käyttää
+  kehityskantaa ja paikallista Node.js-asennusta.
+- `ops/backup.bat` lataa palvelimen varmuuskopion Windows-koneelle.
+- **`ops/resetDatabase.bat` tyhjentää paikallisen tietokannan.** Käytä vain,
+  jos haluat poistaa kaiken kehitysdatan.
 
 ## Huomioitavaa
 

@@ -2,6 +2,8 @@
 
 module.exports = {
   async up(queryInterface, Sequelize) {
+    // Earlier development installs used sync() and already have the renamed table.
+    if (await queryInterface.tableExists('sorting_units')) return;
     await queryInterface.createTable('locations', {
       id: {
         allowNull: false,

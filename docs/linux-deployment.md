@@ -15,14 +15,11 @@ Git-työkopio: `/home/aifishsort/AI-Fish-Sort`.
   `TRUST_PROXY` luottaa vain tähän osoitteeseen. Nginx korvaa asiakkaan forwarding-otsakkeet.
 - Tuotannossa sovellus ei suorita `sequelize.sync()`-kutsua. Kaikki taulut, myös Sessions,
   alustetaan migraatioilla ennen backendin käynnistymistä.
-- Windowsin paikallinen tietokanta käyttää erillistä `docker-compose.local.yml`-tiedostoa
-  ja vanhaa Compose-projektinimeä. Linuxin käyttöönotto ei siirrä paikallista dataa.
-  Windowsin backend-kontti käyttää yhteistä paikallista Docker-verkkoa `ai-fish-sort-net`.
-  Natiivi `npm start` käyttää `.env`:n `DB_HOST`/`DB_PORT`-asetuksia; MySQL:n julkaisu
-  rajataan `LOCAL_DB_BIND_ADDRESS`-osoitteeseen.
-- Windowsin `rebuild-docker.bat` ja Bazziten Podman-käynnistimet käyttävät kehitystilaa
-  ja HTTP:tä. Niiden automaattinen taulujen luonti säilyy. Näitä käynnistimiä ei käytetä
-  Linux-tuotantopalvelimella; siellä `deploy.sh` huolehtii migraatioista.
+- Paikalliset `kickstart`- ja `rebuild`-komennot käyttävät kehitystilaa ja HTTP:tä.
+  Kickstart alustaa kehityskannan ja kutsuu rebuildia. Rebuild ei muuta tauluja.
+  Näitä komentoja ei ajeta tuotantopalvelimella. Katso [paikalliset ohjeet](../README.md).
+- Tuotannossa vain `deploy.sh` huolehtii päivityksen migraatioista.
+  Erikseen tarvittavat apukomennot löytyvät `ops/`-kansiosta.
 
 ## Ensiasennus
 
@@ -94,7 +91,7 @@ SQL-varmistus sisältää myös ylläpitäjien salasanatiivisteet ja mahdolliset
 joten sitä on käsiteltävä luottamuksellisena.
 
 Palvelimella oleva varmistus ei suojaa koko VM:n menetykseltä. Kopioi varmistukset
-säännöllisesti myös palvelimen ulkopuolelle. Windowsin `backup.bat` ottaa tuoreen varmistuksen
+säännöllisesti myös palvelimen ulkopuolelle. Windowsin `ops/backup.bat` ottaa tuoreen varmistuksen
 ja kopioi sen sekä palvelimen `.env`:n tämän projektin `backups/`-kansioon Gitin ulkopuolelle.
 Skripti rajaa kansion oikeudet nykyiselle Windows-käyttäjälle ja SYSTEM-tilille.
 Säilytä `.env` myös turvallisessa salaisuuksien säilytyspaikassa.

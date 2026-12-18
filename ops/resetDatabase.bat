@@ -1,5 +1,8 @@
 @echo off
 setlocal
+cd /d "%~dp0.." || exit /b 1
+if exist ".deploy\current-version" exit /b 2
+if /i "%NODE_ENV%"=="production" exit /b 2
 
 color 0A
 echo ===================================================

@@ -117,7 +117,7 @@ async function main() {
       FishBatch.findAll({ ...lookup, where: { metadata: { source: 'demo' } } })
     ]);
     if (!species.length || !units.length || !batches.length) {
-      throw new Error('Demo data requires species, sorting units and demo batches. Run seed.sh first.');
+      throw new Error('Demo data requires species, sorting units and demo batches. Run kickstart locally or ops/seed.sh on the server first.');
     }
 
     const removed = await FishObservation.destroy({

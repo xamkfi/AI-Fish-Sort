@@ -14,11 +14,13 @@ module.exports = {
       createdAt: new Date(),
       updatedAt: new Date()
     }], {
-      updateOnDuplicate: ['username', 'passwordHash', 'role', 'updatedAt']
+      // An existing local account may predate the SequelizeData seed history.
+      ignoreDuplicates: true,
+      logging: false
     });
   },
 
   async down(queryInterface) {
-    await queryInterface.bulkDelete('Admins', { username: 'admin' });
+    await queryInterface.bulkDelete('Admins', { id: 'aaaaaaaa-1111-4111-8111-aaaaaaaa1111', username: 'admin' });
   }
 };

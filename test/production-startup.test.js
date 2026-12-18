@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(require.resolve('../bin/www'), 'utf8');
 
-async function startup(environment, databaseFailure = false) {
+async function startup(environment, databaseFailure = false, autoSync) {
   const calls = [];
   const app = {
     set() {},
@@ -28,7 +28,7 @@ async function startup(environment, databaseFailure = false) {
       } };
       throw new Error('Unexpected dependency: ' + name);
     },
-    process: { env: { NODE_ENV: environment }, exit: (code) => calls.push('exit:' + code) },
+    process: { env: { NODE_ENV: environment, DB_AUTO_SYNC: autoSync }, exit: (code) => calls.push('exit:' + code) },
     console: { log() {}, error() {} }
   });
   await new Promise((resolve) => setImmediate(resolve));
@@ -45,4 +45,8 @@ test('production does not accept requests when database authentication fails', a
 
 test('development retains automatic schema setup', async () => {
   assert.deepEqual(await startup('development'), ['schema', 'session-schema', 'listen']);
+});
+
+test('a local rebuild starts without writing to either schema', async () => {
+  assert.deepEqual(await startup('development', false, 'false'), ['authenticate', 'listen']);
 });
